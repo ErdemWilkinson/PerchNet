@@ -1,0 +1,64 @@
+{
+  "model": "perchnet_baseline",
+  "dataset_mode": "v0.1-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
+  "honest_status": "Synthetic-shadow pretrain v0.1; NOT flight-certified until real labeled nadir landing-zone validation.",
+  "epochs": 154,
+  "params": 14251,
+  "tflite_bytes": 40216,
+  "tflite_kb": 39.27,
+  "tflite_ops": [
+    "CONCATENATION",
+    "CONV_2D",
+    "DELEGATE",
+    "DEPTHWISE_CONV_2D",
+    "RESIZE_NEAREST_NEIGHBOR"
+  ],
+  "float32_test_300": {
+    "miou_3cls": 0.7943,
+    "critical_false_safe_rate": 0.0919,
+    "hazard_recall": 0.9081,
+    "landing_pad_4x4_precision": 1.0,
+    "landing_pads_recommended": 300,
+    "landing_pads_truly_safe": 300
+  },
+  "int8_test_300": {
+    "miou_3cls": 0.7892,
+    "critical_false_safe_rate": 0.0846,
+    "hazard_recall": 0.9154,
+    "landing_pad_4x4_precision": 1.0,
+    "landing_pads_recommended": 300,
+    "landing_pads_truly_safe": 300
+  },
+  "ablation_el15_vs_el60": {
+    "el15_true_meta": {
+      "miou_3cls": 0.7654,
+      "critical_false_safe_rate": 0.0576,
+      "hazard_recall": 0.9424,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "el60_true_meta": {
+      "miou_3cls": 0.7725,
+      "critical_false_safe_rate": 0.0481,
+      "hazard_recall": 0.9519,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "el15_wrong_meta_el60": {
+      "miou_3cls": 0.7654,
+      "critical_false_safe_rate": 0.0576,
+      "hazard_recall": 0.9424,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "film_sensitivity_miou_drop": 0.0
+  },
+  "gates": {
+    "G1_size_pass": true,
+    "G2_crit_false_safe_le_5pct": false,
+    "G3_pad_4x4_prec_ge_95pct": true
+  }
+}

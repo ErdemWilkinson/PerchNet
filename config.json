@@ -1,0 +1,42 @@
+{
+  "model_type": "perchnet",
+  "version": "0.1.0-synth-pretrain",
+  "task": "image-segmentation",
+  "target_hardware": [
+    "ESP32-P4",
+    "ESP32-S3"
+  ],
+  "runtime": "esp-tflite-micro >= 1.4.2",
+  "input_shape": [1, 160, 160, 3],
+  "sun_meta_shape": [1, 5],
+  "sun_meta_fields": ["sin_az", "cos_az", "sin_el", "cos_el", "alt_m_div_15_clipped"],
+  "output_shape": [1, 40, 40, 3],
+  "classes": {
+    "0": "safe_ground",
+    "1": "obstacle_rock_bush",
+    "2": "steep_or_shadow_hazard"
+  },
+  "variants": {
+    "perchnet_film_int8": {
+      "file": "models/perchnet_film_int8.tflite",
+      "size_bytes": 48424,
+      "params": 18395,
+      "quantization": "full-int8",
+      "target_mcu": "ESP32-P4 (Mother V5 nadir camera)"
+    },
+    "perchnet_nano_int8": {
+      "file": "models/perchnet_nano_int8.tflite",
+      "size_bytes": 34256,
+      "params": 9995,
+      "quantization": "full-int8",
+      "target_mcu": "ESP32-S3 (360-deg camera nodes)"
+    },
+    "perchnet_baseline_int8": {
+      "file": "models/perchnet_baseline_int8.tflite",
+      "size_bytes": 40216,
+      "params": 14251,
+      "quantization": "full-int8",
+      "target_mcu": "ESP32-P4 / ESP32-S3 (sun-less ablation baseline)"
+    }
+  }
+}

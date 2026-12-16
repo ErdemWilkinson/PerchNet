@@ -1,0 +1,68 @@
+{
+  "model": "perchnet_film",
+  "dataset_mode": "v0.1-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
+  "honest_status": "Synthetic-shadow pretrain v0.1; NOT flight-certified until real labeled nadir landing-zone validation.",
+  "epochs": 35,
+  "params": 18395,
+  "tflite_bytes": 48424,
+  "tflite_kb": 47.29,
+  "tflite_ops": [
+    "ADD",
+    "CONCATENATION",
+    "CONV_2D",
+    "DELEGATE",
+    "DEPTHWISE_CONV_2D",
+    "FULLY_CONNECTED",
+    "LOGISTIC",
+    "MUL",
+    "RESIZE_NEAREST_NEIGHBOR"
+  ],
+  "float32_test_300": {
+    "miou_3cls": 0.672,
+    "critical_false_safe_rate": 0.1392,
+    "hazard_recall": 0.8608,
+    "landing_pad_4x4_precision": 0.9933,
+    "landing_pads_recommended": 300,
+    "landing_pads_truly_safe": 298
+  },
+  "int8_test_300": {
+    "miou_3cls": 0.674,
+    "critical_false_safe_rate": 0.1449,
+    "hazard_recall": 0.8551,
+    "landing_pad_4x4_precision": 0.9933,
+    "landing_pads_recommended": 300,
+    "landing_pads_truly_safe": 298
+  },
+  "ablation_el15_vs_el60": {
+    "el15_true_meta": {
+      "miou_3cls": 0.6652,
+      "critical_false_safe_rate": 0.0839,
+      "hazard_recall": 0.9161,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "el60_true_meta": {
+      "miou_3cls": 0.6908,
+      "critical_false_safe_rate": 0.1263,
+      "hazard_recall": 0.8737,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "el15_wrong_meta_el60": {
+      "miou_3cls": 0.6638,
+      "critical_false_safe_rate": 0.2153,
+      "hazard_recall": 0.7847,
+      "landing_pad_4x4_precision": 1.0,
+      "landing_pads_recommended": 80,
+      "landing_pads_truly_safe": 80
+    },
+    "film_sensitivity_miou_drop": 0.0014
+  },
+  "gates": {
+    "G1_size_pass": true,
+    "G2_crit_false_safe_le_5pct": false,
+    "G3_pad_4x4_prec_ge_95pct": true
+  }
+}
