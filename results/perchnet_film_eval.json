@@ -1,8 +1,10 @@
 {
   "model": "perchnet_film",
-  "dataset_mode": "v0.1-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
-  "honest_status": "Synthetic-shadow pretrain v0.1; NOT flight-certified until real labeled nadir landing-zone validation.",
-  "epochs": 35,
+  "version": "0.2.0-synth-pretrain",
+  "dataset_mode": "v0.2-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
+  "honest_status": "Synthetic-shadow pretrain v0.2; NOT flight-certified until real labeled nadir landing-zone validation.",
+  "epochs": 242,
+  "hazard_weight": 7.5,
   "params": 18395,
   "tflite_bytes": 48424,
   "tflite_kb": 47.29,
@@ -17,52 +19,74 @@
     "MUL",
     "RESIZE_NEAREST_NEIGHBOR"
   ],
+  "safe_logit_offset_val": 0.0,
   "float32_test_300": {
-    "miou_3cls": 0.672,
-    "critical_false_safe_rate": 0.1392,
-    "hazard_recall": 0.8608,
-    "landing_pad_4x4_precision": 0.9933,
+    "miou_3cls": 0.7945,
+    "critical_false_safe_rate": 0.0358,
+    "hazard_recall": 0.9642,
+    "landing_pad_4x4_precision": 1.0,
     "landing_pads_recommended": 300,
-    "landing_pads_truly_safe": 298
+    "landing_pads_truly_safe": 300
   },
-  "int8_test_300": {
-    "miou_3cls": 0.674,
-    "critical_false_safe_rate": 0.1449,
-    "hazard_recall": 0.8551,
-    "landing_pad_4x4_precision": 0.9933,
+  "int8_test_300_raw": {
+    "miou_3cls": 0.7955,
+    "critical_false_safe_rate": 0.0388,
+    "hazard_recall": 0.9612,
+    "landing_pad_4x4_precision": 1.0,
     "landing_pads_recommended": 300,
-    "landing_pads_truly_safe": 298
+    "landing_pads_truly_safe": 300
+  },
+  "int8_test_300_calibrated": {
+    "miou_3cls": 0.7955,
+    "critical_false_safe_rate": 0.0388,
+    "hazard_recall": 0.9612,
+    "landing_pad_4x4_precision": 1.0,
+    "landing_pads_recommended": 300,
+    "landing_pads_truly_safe": 300
+  },
+  "int8_val_250_calibrated": {
+    "miou_3cls": 0.7949,
+    "critical_false_safe_rate": 0.0407,
+    "hazard_recall": 0.9593,
+    "landing_pad_4x4_precision": 1.0,
+    "landing_pads_recommended": 250,
+    "landing_pads_truly_safe": 250
   },
   "ablation_el15_vs_el60": {
     "el15_true_meta": {
-      "miou_3cls": 0.6652,
-      "critical_false_safe_rate": 0.0839,
-      "hazard_recall": 0.9161,
+      "miou_3cls": 0.8063,
+      "critical_false_safe_rate": 0.0215,
+      "hazard_recall": 0.9785,
       "landing_pad_4x4_precision": 1.0,
       "landing_pads_recommended": 80,
       "landing_pads_truly_safe": 80
     },
     "el60_true_meta": {
-      "miou_3cls": 0.6908,
-      "critical_false_safe_rate": 0.1263,
-      "hazard_recall": 0.8737,
+      "miou_3cls": 0.8354,
+      "critical_false_safe_rate": 0.0274,
+      "hazard_recall": 0.9726,
       "landing_pad_4x4_precision": 1.0,
       "landing_pads_recommended": 80,
       "landing_pads_truly_safe": 80
     },
     "el15_wrong_meta_el60": {
-      "miou_3cls": 0.6638,
-      "critical_false_safe_rate": 0.2153,
-      "hazard_recall": 0.7847,
+      "miou_3cls": 0.7969,
+      "critical_false_safe_rate": 0.1259,
+      "hazard_recall": 0.8741,
       "landing_pad_4x4_precision": 1.0,
       "landing_pads_recommended": 80,
       "landing_pads_truly_safe": 80
     },
-    "film_sensitivity_miou_drop": 0.0014
+    "film_sensitivity_miou_drop": 0.0094
   },
-  "gates": {
+  "gates_raw": {
     "G1_size_pass": true,
-    "G2_crit_false_safe_le_5pct": false,
+    "G2_crit_false_safe_le_5pct": true,
+    "G3_pad_4x4_prec_ge_95pct": true
+  },
+  "gates_calibrated": {
+    "G1_size_pass": true,
+    "G2_crit_false_safe_le_5pct": true,
     "G3_pad_4x4_prec_ge_95pct": true
   }
 }

@@ -1,6 +1,6 @@
 {
   "model_type": "perchnet",
-  "version": "0.1.0-synth-pretrain",
+  "version": "0.2.0-synth-pretrain",
   "task": "image-segmentation",
   "target_hardware": [
     "ESP32-P4",
@@ -18,25 +18,40 @@
   },
   "variants": {
     "perchnet_film_int8": {
+      "version": "0.2.0",
       "file": "models/perchnet_film_int8.tflite",
       "size_bytes": 48424,
       "params": 18395,
       "quantization": "full-int8",
-      "target_mcu": "ESP32-P4 (Mother V5 nadir camera)"
+      "safe_logit_offset": 0.0,
+      "int8_miou": 0.7955,
+      "int8_critical_false_safe": 0.0388,
+      "int8_pad_4x4_precision": 1.0,
+      "target_mcu": "ESP32-P4 (Mother V5-lite / Scout v2)"
     },
     "perchnet_nano_int8": {
+      "version": "0.2.0",
       "file": "models/perchnet_nano_int8.tflite",
       "size_bytes": 34256,
       "params": 9995,
       "quantization": "full-int8",
-      "target_mcu": "ESP32-S3 (360-deg camera nodes)"
+      "safe_logit_offset": 0.0,
+      "int8_miou": 0.7182,
+      "int8_critical_false_safe": 0.0472,
+      "int8_pad_4x4_precision": 0.9967,
+      "target_mcu": "ESP32-S3 (Nano v2 / 360-deg camera nodes)"
     },
     "perchnet_baseline_int8": {
+      "version": "0.1.0",
       "file": "models/perchnet_baseline_int8.tflite",
       "size_bytes": 40216,
       "params": 14251,
       "quantization": "full-int8",
-      "target_mcu": "ESP32-P4 / ESP32-S3 (sun-less ablation baseline)"
+      "safe_logit_offset": 0.0,
+      "int8_miou": 0.7892,
+      "int8_critical_false_safe": 0.0846,
+      "int8_pad_4x4_precision": 1.0,
+      "target_mcu": "Ablation baseline (sun-less, no FiLM)"
     }
   }
 }

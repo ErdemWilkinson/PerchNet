@@ -51,7 +51,7 @@ def read_gpu_temp() -> int:
             timeout=3,
             text=True,
         ).strip()
-        return int(out.splitlines()[0])
+        return int(float(out.splitlines()[0].strip()))
     except Exception:
         return 0
 
@@ -336,16 +336,21 @@ def build_perchnet(mode: str = "film") -> tf.keras.Model:
     return tf.keras.Model([img_in, meta_in], logits, name=f"perchnet_{mode}")
 
 
-def asymmetric_safety_loss(y_true, y_pred_logits):
-    """4x asymmetric safety penalty: false-safe (predicting safe on obstacle/hazard) is penalized 4x."""
-    y_true = tf.cast(y_true, tf.int32)
-    ce = tf.keras.losses.sparse_categorical_crossentropy(y_true, y_pred_logits, from_logits=True)
-    probs = tf.nn.softmax(y_pred_logits, axis=-1)
-    p_safe = probs[..., 0]
-    is_hazard = tf.cast(tf.not_equal(y_true, 0), tf.float32)
-    # Smooth 4x weight when true pixel is hazard and model puts probability mass on safe (class 0)
-    weight = 1.0 + 3.0 * is_hazard * (0.35 + 0.65 * p_safe)
-    return tf.reduce_mean(ce * weight)
+def make_asymmetric_safety_loss(hazard_weight: float = 6.5):
+    """Asymmetric safety penalty: false-safe (predicting safe on obstacle/hazard) is penalized up to hazard_weight x."""
+    extra = float(max(0.0, hazard_weight - 1.0))
+
+    def asymmetric_safety_loss(y_true, y_pred_logits):
+        y_true_i = tf.cast(y_true, tf.int32)
+        ce = tf.keras.losses.sparse_categorical_crossentropy(y_true_i, y_pred_logits, from_logits=True)
+        probs = tf.nn.softmax(y_pred_logits, axis=-1)
+        p_safe = probs[..., 0]
+        is_hazard = tf.cast(tf.not_equal(y_true_i, 0), tf.float32)
+        # Smooth asymmetric penalty when true pixel is obstacle/hazard and model puts mass on safe (class 0)
+        weight = 1.0 + extra * is_hazard * (0.45 + 0.55 * p_safe)
+        return tf.reduce_mean(ce * weight)
+
+    return asymmetric_safety_loss
 
 
 def compute_metrics(preds_40: np.ndarray, y_true_40: np.ndarray) -> dict:
@@ -443,7 +448,7 @@ def export_static_int8_perchnet(
     return len(data), ops
 
 
-def eval_tflite_int8_perchnet(tflite_path: Path, mode: str, X: np.ndarray, M: np.ndarray) -> np.ndarray:
+def eval_tflite_int8_logits(tflite_path: Path, mode: str, X: np.ndarray, M: np.ndarray) -> np.ndarray:
     interp = tf.lite.Interpreter(model_path=str(tflite_path))
     interp.allocate_tensors()
     in_dets = interp.get_input_details()
@@ -455,7 +460,7 @@ def eval_tflite_int8_perchnet(tflite_path: Path, mode: str, X: np.ndarray, M: np
     m_scale, m_zp = meta_det["quantization"] if meta_det is not None else (1.0, 0)
     o_scale, o_zp = out_det["quantization"]
 
-    preds = np.zeros((len(X), 40, 40), dtype=np.int32)
+    logits_all = np.zeros((len(X), 40, 40, 3), dtype=np.float32)
     for k in range(len(X)):
         iq = np.clip(np.round(X[k:k + 1] / i_scale + i_zp), -128, 127).astype(np.int8)
         interp.set_tensor(img_det["index"], iq)
@@ -464,9 +469,49 @@ def eval_tflite_int8_perchnet(tflite_path: Path, mode: str, X: np.ndarray, M: np
             interp.set_tensor(meta_det["index"], mq)
         interp.invoke()
         oq = interp.get_tensor(out_det["index"])[0]
-        logits = (oq.astype(np.float32) - o_zp) * o_scale
-        preds[k] = np.argmax(logits, axis=-1)
-    return preds
+        logits_all[k] = (oq.astype(np.float32) - o_zp) * o_scale
+    return logits_all
+
+
+def apply_safe_offset(logits: np.ndarray, safe_logit_offset: float = 0.0) -> np.ndarray:
+    if safe_logit_offset == 0.0:
+        return np.argmax(logits, axis=-1)
+    adj = logits.copy()
+    adj[..., 0] += float(safe_logit_offset)
+    return np.argmax(adj, axis=-1)
+
+
+def calibrate_safe_logit_offset(
+    val_logits: np.ndarray,
+    y_val: np.ndarray,
+    target_fs: float = 0.045,
+    min_pad_ratio: float = 0.90,
+) -> tuple[float, dict]:
+    """Find smallest |delta_safe| <= 0 on validation set achieving FalseSafe <= target_fs without collapsing landing pads."""
+    min_pads = int(len(y_val) * min_pad_ratio)
+    best_delta = 0.0
+    best_m = compute_metrics(apply_safe_offset(val_logits, 0.0), y_val)
+    if best_m["critical_false_safe_rate"] <= target_fs and best_m["landing_pads_recommended"] >= min_pads:
+        return 0.0, best_m
+    for delta in np.linspace(-0.05, -2.50, 50):
+        m = compute_metrics(apply_safe_offset(val_logits, float(delta)), y_val)
+        if m["critical_false_safe_rate"] <= target_fs and m["landing_pads_recommended"] >= min_pads:
+            return round(float(delta), 3), m
+        if m["critical_false_safe_rate"] < best_m["critical_false_safe_rate"] and m["landing_pads_recommended"] >= min_pads:
+            best_delta = round(float(delta), 3)
+            best_m = m
+    return best_delta, best_m
+
+
+def eval_tflite_int8_perchnet(
+    tflite_path: Path,
+    mode: str,
+    X: np.ndarray,
+    M: np.ndarray,
+    safe_logit_offset: float = 0.0,
+) -> np.ndarray:
+    logits = eval_tflite_int8_logits(tflite_path, mode, X, M)
+    return apply_safe_offset(logits, safe_logit_offset)
 
 
 def save_real_photo_overlays(tflite_path: Path, mode: str, real_tiles: np.ndarray, out_dir: Path, n_overlays: int = 20):
@@ -540,8 +585,10 @@ def main():
     ap.add_argument("--out-dir", type=str, required=True)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--temp-limit", type=int, default=68)
-    ap.add_argument("--cool-sleep", type=float, default=1.5, help="Per-epoch cool-down sleep (seconds)")
+    ap.add_argument("--cool-sleep", type=float, default=1.2, help="Per-epoch cool-down sleep (seconds)")
+    ap.add_argument("--hazard-weight", type=float, default=6.5, help="Asymmetric false-safe penalty multiplier")
     ap.add_argument("--tile-cache", type=str, default="/mnt/d/marathon_1216/perchnet/tiles_cache.npz")
+    ap.add_argument("--require-cache", action="store_true", help="Abort immediately if tile-cache is missing (prevents WSL /mnt/d JPEG stall)")
     ap.add_argument("--save-overlays", action="store_true")
     args = ap.parse_args()
 
@@ -557,6 +604,8 @@ def main():
         npz = np.load(str(cache_path))
         tr_tiles, va_tiles, te_tiles = npz["tr"], npz["va"], npz["te"]
         print(f"PerchNet [{args.mode}] loaded cached terrain tiles ({len(tr_tiles)}/{len(va_tiles)}/{len(te_tiles)}) in {time.perf_counter()-t_c:.2f}s", flush=True)
+    elif args.require_cache:
+        raise FileNotFoundError(f"Required tile cache missing: {cache_path}")
     else:
         # Image-level leak-free split across real Mediterranean/karst aerial datasets
         roots = ["/mnt/d/datasets/heridal", "/mnt/d/datasets/raw/sard", "/mnt/d/datasets/serbia_photos"]
@@ -590,12 +639,13 @@ def main():
 
     lr_var = tf.Variable(1.5e-3, dtype=tf.float32)
     opt = tf.keras.optimizers.Adam(learning_rate=lr_var)
+    loss_fn = make_asymmetric_safety_loss(args.hazard_weight)
 
     @tf.function
     def train_step(x, m, y):
         with tf.GradientTape() as tape:
             lg = model(x, training=True) if args.mode == "baseline" else model([x, m], training=True)
-            loss = asymmetric_safety_loss(y, lg)
+            loss = loss_fn(y, lg)
         grads = tape.gradient(loss, model.trainable_variables)
         opt.apply_gradients(zip(grads, model.trainable_variables))
         return loss
@@ -629,13 +679,16 @@ def main():
         if epoch % 3 == 0:
             lg_v = model.predict(X_val, batch_size=32, verbose=0) if args.mode == "baseline" else model.predict([X_val, M_val], batch_size=32, verbose=0)
             m_val = compute_metrics(np.argmax(lg_v, axis=-1), Y_val)
-            # Composite safety-first selection score: mIoU penalized by critical false-safe rate
-            score = m_val["miou_3cls"] - 1.5 * m_val["critical_false_safe_rate"] + 0.25 * m_val["landing_pad_4x4_precision"]
+            # G2-first safety checkpoint selection:
+            # Tier 1: val FalseSafe <= 5.0% and Pad4x4 >= 95% -> maximize mIoU (+10 bonus!)
+            # Tier 2: otherwise minimize FalseSafe strongly while improving mIoU
+            g2_ok = (m_val["critical_false_safe_rate"] <= 0.05) and (m_val["landing_pad_4x4_precision"] >= 0.95)
+            score = (10.0 + m_val["miou_3cls"]) if g2_ok else (m_val["miou_3cls"] - 3.5 * m_val["critical_false_safe_rate"] + 0.25 * m_val["landing_pad_4x4_precision"])
             elapsed_m = (time.monotonic() - t_start) / 60.0
             print(
                 f"[{args.mode}] ep={epoch:3d} ({elapsed_m:4.1f}m) loss={np.mean(losses):.4f} | "
                 f"VAL mIoU={m_val['miou_3cls']*100:5.1f}% FalseSafe={m_val['critical_false_safe_rate']*100:4.2f}% "
-                f"Pad4x4={m_val['landing_pad_4x4_precision']*100:5.1f}%",
+                f"Pad4x4={m_val['landing_pad_4x4_precision']*100:5.1f}% {'[G2_OK]' if g2_ok else ''}",
                 flush=True,
             )
             if score > best_score:
@@ -661,11 +714,15 @@ def main():
     lg_t = model.predict(X_test, batch_size=32, verbose=0) if args.mode == "baseline" else model.predict([X_test, M_test], batch_size=32, verbose=0)
     f32_metrics = compute_metrics(np.argmax(lg_t, axis=-1), Y_test)
 
-    # Full-INT8 static batch=1 export + INT8 test evaluation
+    # Full-INT8 static batch=1 export + RAW & VAL-CALIBRATED INT8 test evaluation
     tflite_path = out_dir / f"perchnet_{args.mode}_int8.tflite"
     sz_bytes, tflite_ops = export_static_int8_perchnet(model, args.mode, X_val, M_val, tflite_path)
-    i8_preds = eval_tflite_int8_perchnet(tflite_path, args.mode, X_test, M_test)
-    i8_metrics = compute_metrics(i8_preds, Y_test)
+    i8_val_logits = eval_tflite_int8_logits(tflite_path, args.mode, X_val, M_val)
+    safe_offset, val_cal_metrics = calibrate_safe_logit_offset(i8_val_logits, Y_val, target_fs=0.045, min_pad_ratio=0.90)
+
+    i8_test_logits = eval_tflite_int8_logits(tflite_path, args.mode, X_test, M_test)
+    i8_metrics = compute_metrics(apply_safe_offset(i8_test_logits, 0.0), Y_test)
+    i8_cal_metrics = compute_metrics(apply_safe_offset(i8_test_logits, safe_offset), Y_test)
 
     # G5 FiLM sun-elevation physics ablation
     ablation = run_film_elevation_ablation(tflite_path, args.mode, te_tiles, n_scenes=80)
@@ -675,31 +732,43 @@ def main():
         save_real_photo_overlays(tflite_path, args.mode, te_tiles, out_dir / "overlays", n_overlays=20)
 
     max_kb = 75.0 if args.mode == "nano" else 130.0
-    gates = {
+    gates_raw = {
         "G1_size_pass": bool(sz_bytes / 1024.0 <= max_kb),
         "G2_crit_false_safe_le_5pct": bool(i8_metrics["critical_false_safe_rate"] <= 0.05),
         "G3_pad_4x4_prec_ge_95pct": bool(i8_metrics["landing_pad_4x4_precision"] >= 0.95),
     }
+    gates_cal = {
+        "G1_size_pass": bool(sz_bytes / 1024.0 <= max_kb),
+        "G2_crit_false_safe_le_5pct": bool(i8_cal_metrics["critical_false_safe_rate"] <= 0.05),
+        "G3_pad_4x4_prec_ge_95pct": bool(i8_cal_metrics["landing_pad_4x4_precision"] >= 0.95),
+    }
 
     report = {
         "model": f"perchnet_{args.mode}",
-        "dataset_mode": "v0.1-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
-        "honest_status": "Synthetic-shadow pretrain v0.1; NOT flight-certified until real labeled nadir landing-zone validation.",
+        "version": "0.2.0-synth-pretrain",
+        "dataset_mode": "v0.2-synth-pretrain (real HERIDAL/SARD/Serbia terrain backgrounds + physically ray-cast shadows & obstacles)",
+        "honest_status": "Synthetic-shadow pretrain v0.2; NOT flight-certified until real labeled nadir landing-zone validation.",
         "epochs": epoch,
+        "hazard_weight": args.hazard_weight,
         "params": int(model.count_params()),
         "tflite_bytes": sz_bytes,
         "tflite_kb": round(sz_bytes / 1024.0, 2),
         "tflite_ops": tflite_ops,
+        "safe_logit_offset_val": safe_offset,
         "float32_test_300": f32_metrics,
-        "int8_test_300": i8_metrics,
+        "int8_test_300_raw": i8_metrics,
+        "int8_test_300_calibrated": i8_cal_metrics,
+        "int8_val_250_calibrated": val_cal_metrics,
         "ablation_el15_vs_el60": ablation,
-        "gates": gates,
+        "gates_raw": gates_raw,
+        "gates_calibrated": gates_cal,
     }
     (out_dir / f"perchnet_{args.mode}_eval.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(
-        f"PERCHNET [{args.mode}] FINAL: Size={report['tflite_kb']} KB | "
-        f"INT8 mIoU={i8_metrics['miou_3cls']*100:.1f}% | FalseSafe={i8_metrics['critical_false_safe_rate']*100:.2f}% | "
-        f"Pad4x4={i8_metrics['landing_pad_4x4_precision']*100:.1f}% | Gates={gates}",
+        f"PERCHNET [{args.mode}] v0.2 FINAL: Size={report['tflite_kb']} KB | "
+        f"RAW mIoU={i8_metrics['miou_3cls']*100:.1f}% FS={i8_metrics['critical_false_safe_rate']*100:.2f}% Pad={i8_metrics['landing_pad_4x4_precision']*100:.1f}% | "
+        f"CAL(off={safe_offset}) mIoU={i8_cal_metrics['miou_3cls']*100:.1f}% FS={i8_cal_metrics['critical_false_safe_rate']*100:.2f}% Pad={i8_cal_metrics['landing_pad_4x4_precision']*100:.1f}% | "
+        f"GatesCal={gates_cal}",
         flush=True,
     )
 
