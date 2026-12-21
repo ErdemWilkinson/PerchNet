@@ -106,6 +106,17 @@ logits = (interp.get_tensor(out_det["index"])[0].astype(np.float32) - o_z) * o_s
 seg_map = np.argmax(logits, axis=-1)  # 0=safe, 1=obstacle, 2=hazard
 ```
 
+## Real Silicon Benchmarks (`ESP32-S3 N16R8 + OV5640`, 2026-12-21)
+
+Measured on physical hardware (`ESP32-S3 rev v0.2`, `240 MHz`, `16 MB` Flash QIO, `8 MB` Octal PSRAM, `ESP-IDF v5.3.5`, `esp-tflite-micro 1.4.4`, `esp-nn 1.6.0`, live `OV5640` `320×240 RGB565` camera input center-cropped to `160×160×3` int8, arena in Octal PSRAM):
+
+| Model (Full-INT8 Static `batch=1`) | Flash Size | Arena (PSRAM) | **Mean Latency** | **FPS** | Live `OV5640` Output (`safe / obst / haz`) |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **`PerchNet-Nano v0.2`** | **33.5 KB** | **170.2 KB** | **54.04 ms** | **18.5 FPS** | `545 / 532 / 522` *(5 iters)* |
+| **`PerchNet-FiLM v0.2`** | **47.3 KB** | **373.6 KB** | **176.67 ms** | **5.66 FPS** | `93 / 1164 / 343` *(5 iters)* |
+
+*Note:* Camera capture (`OV5640` `RGB565` `320×240`, `210.9 ms/frame`) and TFLM ran cleanly on the same `ESP32-S3 N16R8` board (`MAC 98:c3:77:a0:1a:3c`).
+
 ## Roadmap (`v0.3`)
 - Fine-tuning & validation on real labeled nadir landing-zone datasets (e.g., AeroScapes / DroneDeploy) + downward LiDAR (`TFmini-S` / `VL53L5CX`) height & flatness fusion.
 
