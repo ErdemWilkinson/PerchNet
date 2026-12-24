@@ -1,5 +1,5 @@
 ---
-license: mit
+license: apache-2.0
 tags:
   - tinyml
   - esp32
@@ -84,4 +84,4 @@ seg_map = np.argmax((interp.get_tensor(out_det["index"])[0].astype(np.float32) -
 
 ## License
 
-MIT License — Erdem Aslan ([ErdemWilkinson](https://github.com/ErdemWilkinson) / [inviolus](https://huggingface.co/inviolus)).
+[Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)) — Erdem Aslan ([ErdemWilkinson](https://github.com/ErdemWilkinson) / [inviolus](https://huggingface.co/inviolus)).
