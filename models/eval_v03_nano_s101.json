@@ -1,0 +1,18 @@
+{
+  "mode": "nano",
+  "seed": 101,
+  "params": 18232,
+  "tflite_bytes": 66120,
+  "eval_true_meta": {
+    "mIoU": 0.810796780766054,
+    "hazard_recall": 0.9531170956702871,
+    "critical_false_safe": 0.04688290432971284,
+    "pad4x4_precision": 1.0
+  },
+  "eval_blind_zero_meta": {
+    "mIoU": 0.7953473251018793,
+    "hazard_recall": 0.9464514209195061,
+    "critical_false_safe": 0.05354857908049397,
+    "pad4x4_precision": 0.9966666666666667
+  }
+}
