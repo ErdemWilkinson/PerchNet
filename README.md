@@ -41,16 +41,27 @@ PerchNet takes a nadir `160x160x3` RGB frame and an optional 5-D sun/altitude ve
 | PerchNet-Nano v0.2 | 33.5 KB | 71.8% | 95.3% | 4.72% | 99.7% | — *(wrong meta: 10.47% FS)* | — | — | `models/perchnet_nano_int8.tflite` |
 | PerchNet-Baseline v0.1 (no FiLM) | 39.3 KB | 78.9% | 91.5% | 8.46% | 100.0% | 78.9% | 8.46% | 100.0% | `models/perchnet_baseline_int8.tflite` |
 
-## Real Silicon Benchmarks (`ESP32-S3 N16R8 + OV5640`, 2026-12-21)
+## Real Silicon Benchmarks
 
-Measured on `ESP32-S3 rev v0.2` (`240 MHz`, `16 MB` QIO Flash, `8 MB` Octal PSRAM, `ESP-IDF v5.3.5`, `esp-tflite-micro 1.4.4`, `esp-nn 1.6.0`) with live `OV5640` `320x240 RGB565` center-cropped to `160x160x3`:
+### `ESP32-P4` (`rev v1.3`, `360 MHz`, `ESP-IDF v5.3.5`, `-O3`, 2026-12-25)
+
+Measured on physical `ESP32-P4` silicon (`esp-tflite-micro`, `0` runtime errors; `v0.3-BlindSafe` requires `AddTanh()` in `MicroMutableOpResolver` for the latent self-sun head):
+
+| Model | Flash Size | Arena (PSRAM) | Mean Latency | FPS |
+| :--- | ---: | ---: | ---: | ---: |
+| `PerchNet-Nano v0.3` (`s101`) | 64.6 KB | 215.8 KB | **383.68 ms** | **2.61 FPS** |
+| `PerchNet-FiLM v0.3` (`s101` / `s42`) | 85.6 KB | 268.0 KB | **504.68 ms** | **1.98 FPS** |
+
+### `ESP32-S3 N16R8 + OV5640` (`240 MHz`, `ESP-IDF v5.3.5`, `esp-nn 1.6.0`, 2026-12-21)
+
+Measured with live `OV5640` `320x240 RGB565` center-cropped to `160x160x3`:
 
 | Model | Flash Size | Arena (PSRAM) | Mean Latency | FPS |
 | :--- | ---: | ---: | ---: | ---: |
 | `PerchNet-Nano v0.2` | 33.5 KB | 170.2 KB | **54.04 ms** | **18.5 FPS** |
 | `PerchNet-FiLM v0.2` | 47.3 KB | 373.6 KB | **176.67 ms** | **5.66 FPS** |
 
-*(v0.3-BlindSafe silicon benchmarks on ESP32-S3/P4 are pending.)*
+*(ESP32-S3 measurements for v0.3-BlindSafe are pending.)*
 
 ## Training & Quick Inference
 
