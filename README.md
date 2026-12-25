@@ -19,7 +19,7 @@ library_name: tflite
 
 Compact full-int8 landing-zone segmentation models (`33.5–85.6 KB`) for ESP32-P4 and ESP32-S3 drones on final approach (`<= 10–15 m` AGL).
 
-GitHub: [ErdemWilkinson/PerchNet](https://github.com/ErdemWilkinson/PerchNet) · Hugging Face: [inviolus/PerchNet](https://huggingface.co/inviolus/PerchNet)
+[Live Demo (HF Space)](https://huggingface.co/spaces/inviolus/perchnet-demo) · GitHub: [ErdemWilkinson/PerchNet](https://github.com/ErdemWilkinson/PerchNet) · Hugging Face: [inviolus/PerchNet](https://huggingface.co/inviolus/PerchNet)
 
 ## Overview
 
@@ -51,6 +51,7 @@ Measured on physical `ESP32-P4` silicon (`esp-tflite-micro`, `0` runtime errors;
 | :--- | ---: | ---: | ---: | ---: |
 | `PerchNet-Nano v0.3` (`s101`) | 64.6 KB | 215.8 KB | **383.68 ms** | **2.61 FPS** |
 | `PerchNet-FiLM v0.3` (`s101` / `s42`) | 85.6 KB | 268.0 KB | **504.68 ms** | **1.98 FPS** |
+| **Combined Drone SAR + Landing (`VoxHOD FN_HSD` → `PerchNet-Nano v0.3`)** | 74.7 + 64.6 KB | **256.0 KB shared** | **557.97 ms** (`158.0 + 383.9 + 16.1 ms` switch) | **1.79 Hz** |
 
 ### `ESP32-S3 N16R8 + OV5640` (`240 MHz`, `ESP-IDF v5.3.5`, `esp-nn 1.6.0`, 2026-12-21)
 
